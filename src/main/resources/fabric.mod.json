@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "cloudmap",
+  "version": "${version}",
+  "name": "Cloudmap",
+  "description": "Sync JourneyMap data with a shared Google Drive folder.",
+  "authors": [
+    "Cloudmap contributors"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.cloudmap.CloudmapMod"
+    ],
+    "modmenu": [
+      "com.cloudmap.CloudmapModMenuIntegration"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.2",
+    "minecraft": "1.21.5",
+    "fabric-api": ">=0.128.2+1.21.5",
+    "cloth-config2": ">=18.0.145"
+  },
+  "recommends": {
+    "modmenu": ">=14.0.2"
+  },
+  "suggests": {
+    "journeymap": "*",
+    "puzzle": "*"
+  },
+  "custom": {
+    "modmenu": {
+      "update_checker": false
+    }
+  }
+}

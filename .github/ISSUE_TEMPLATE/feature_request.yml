@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement for Cloudmap.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What workflow or limitation should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe what Cloudmap should do.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility notes
+      description: Mention Minecraft, Fabric, JourneyMap, Puzzle, Google Drive, or shared-drive constraints if relevant.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

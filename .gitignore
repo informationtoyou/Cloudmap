@@ -1,0 +1,52 @@
+# Gradle
+.gradle/
+build/
+out/
+bin/
+classes/
+
+# Fabric/Loom development runtime
+run/
+logs/
+crash-reports/
+saves/
+screenshots/
+resourcepacks/
+shaderpacks/
+journeymap/
+config/
+
+# Cloudmap local data and secrets
+**/cloudmap.json
+**/manifest.json
+*.env
+.env
+.env.*
+!.env.example
+
+# Generated binaries
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# Local tool indexes
+.codegraph/

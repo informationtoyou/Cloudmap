@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a reproducible Cloudmap problem.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include OAuth client secrets, refresh tokens, or full config files.
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft version
+      placeholder: "1.21.5"
+    validations:
+      required: true
+  - type: input
+    id: cloudmap-version
+    attributes:
+      label: Cloudmap version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: installed-mods
+    attributes:
+      label: Relevant installed mods
+      description: Include Fabric API, Cloth Config, Mod Menu, JourneyMap, Puzzle, and anything Drive/screen related.
+      placeholder: |
+        Fabric Loader:
+        Fabric API:
+        Cloth Config:
+        Mod Menu:
+        JourneyMap:
+        Puzzle:
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste only the relevant log excerpt. Redact tokens and secrets.
+      render: text
