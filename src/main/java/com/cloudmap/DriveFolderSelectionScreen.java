@@ -83,7 +83,7 @@ public class DriveFolderSelectionScreen extends Screen {
         if (!canLoadFolders()) {
             status = config.hasClientCredentials()
                     ? "Sign in before loading Drive folders."
-                    : "Add OAuth credentials in Cloudmap settings first.";
+                    : "Add an OAuth client ID in Cloudmap settings first.";
             refreshButtons();
             return;
         }
@@ -217,7 +217,7 @@ public class DriveFolderSelectionScreen extends Screen {
 
     private void startSignIn() {
         if (!config.hasClientCredentials()) {
-            status = "Add OAuth credentials in Cloudmap settings first.";
+            status = "Add an OAuth client ID in Cloudmap settings first.";
             refreshButtons();
             return;
         }
@@ -339,7 +339,7 @@ public class DriveFolderSelectionScreen extends Screen {
             return "Loading folders...";
         }
         if (!config.hasClientCredentials()) {
-            return "Add OAuth credentials in Cloudmap settings.";
+            return "Add an OAuth client ID in Cloudmap settings.";
         }
         if (!config.hasRefreshToken()) {
             return "Sign in to Google Drive.";

@@ -43,7 +43,7 @@ public class CloudmapMod implements ClientModInitializer {
                 .resolve("data");
 
         driveAuth = new DriveAuth(config, LOGGER);
-        driveClient = new DriveApiClient(driveAuth);
+        driveClient = new DriveApiClient(driveAuth, config);
         FileSyncManager syncManager = new FileSyncManager(config, manifest, driveClient, dataDir, LOGGER);
         syncManager.start();
 

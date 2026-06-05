@@ -10,6 +10,8 @@ Cloudmap is a Fabric client mod for Minecraft 1.21.5 that syncs JourneyMap data 
 - Provides a Drive folder selector opened with the `O` key.
 - Starts Google sign-in from inside the folder selector.
 - Lets you choose a backup target from My Drive, folders shared with you, or shared drives.
+- Supports release-build OAuth defaults so end users do not need to edit JSON before signing in.
+- Applies local Drive API request limiting plus quota backoff.
 - Exposes settings through Mod Menu using Cloth Config API.
 
 ## Requirements
@@ -26,13 +28,33 @@ JourneyMap and Puzzle are optional compatibility targets. Cloudmap does not use 
 ## Setup
 
 1. Install Fabric, Fabric API, Cloth Config API, and Mod Menu for Minecraft 1.21.5.
-2. Create a Google OAuth 2.0 Desktop app in Google Cloud Console.
-3. Launch Minecraft once so Cloudmap creates `config/cloudmap/cloudmap.json`.
-4. Open Mod Menu, choose Cloudmap, and enter the OAuth client ID and client secret.
-5. Press `O` in-game to open the Drive folder selector.
-6. Click `Sign in`, complete the Google browser flow, then select and save the shared Drive folder.
+2. Launch Minecraft once so Cloudmap creates `config/cloudmap/cloudmap.json`.
+3. Press `O` in-game to open the Drive folder selector.
+4. Click `Sign in`, complete the Google browser flow, then select and save the shared Drive folder.
 
-If Google asks for a loopback redirect URI, use `http://localhost:53682/oauth2callback` unless you changed the redirect port in Cloudmap settings.
+If you are using a development build that was not built with OAuth defaults, create a Google OAuth 2.0 Desktop app in Google Cloud Console and add its client ID in Mod Menu. The client secret is optional because Cloudmap uses PKCE for the installed-app flow.
+
+If Google asks for a loopback redirect URI, use `http://127.0.0.1:53682/oauth2callback` unless you changed the redirect port in Cloudmap settings.
+
+## Maintainer OAuth defaults
+
+Release builds can embed OAuth app metadata at build time so players do not need to configure a client ID manually. Do not embed user refresh tokens.
+
+For GitHub Actions, add these repository secrets:
+
+- `CLOUDMAP_GOOGLE_CLIENT_ID`
+- `CLOUDMAP_GOOGLE_CLIENT_SECRET` optional
+- `CLOUDMAP_GOOGLE_REDIRECT_PORT` optional, defaults to `53682`
+
+For local builds, export the same environment variables or pass Gradle properties:
+
+```bash
+./gradlew build \
+  -Pcloudmap.google.clientId="your-client-id" \
+  -Pcloudmap.google.clientSecret="optional-client-secret"
+```
+
+Java does not have a built-in `.env` convention. This repo includes `.env.example` for documentation only; export the variables in your shell or configure them as GitHub Secrets.
 
 ## Backup folders
 
@@ -64,6 +86,11 @@ Relevant backup-target fields:
 - `driveFolderSharedDriveId`: set automatically for shared-drive targets.
 - `folderListMode`: default source mode opened by the in-game selector.
 - `includeSharedDriveFolders`: whether shared-drive mode lists every folder inside shared drives.
+- `driveRequestsPerMinute`: local Drive request cap. Quota responses from Google Drive are retried with truncated exponential backoff.
+
+## Multiplatform builds
+
+Cloudmap is currently a Fabric mod, but CI builds and validates the jar on Linux, macOS, and Windows with Java 21. The same remapped jar is used across desktop operating systems.
 
 ## Build
 

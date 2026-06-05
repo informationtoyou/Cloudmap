@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 public class CloudmapConfig {
+    public static final int DEFAULT_OAUTH_REDIRECT_PORT = 53682;
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private transient Path configPath;
@@ -28,7 +30,8 @@ public class CloudmapConfig {
     public boolean includeSharedDriveFolders = true;
     public int uploadIntervalSeconds = 60;
     public int downloadIntervalSeconds = 120;
-    public int oauthRedirectPort = 53682;
+    public int oauthRedirectPort = DEFAULT_OAUTH_REDIRECT_PORT;
+    public int driveRequestsPerMinute = 120;
 
     public static CloudmapConfig load(Path path, Logger logger) {
         CloudmapConfig config = null;
@@ -44,6 +47,8 @@ public class CloudmapConfig {
             config = new CloudmapConfig();
         }
 
+        config.normalize();
+        CloudmapCredentials.applyDefaults(config, logger);
         config.normalize();
         config.configPath = path;
         config.save(logger);
@@ -70,8 +75,11 @@ public class CloudmapConfig {
     }
 
     public boolean hasClientCredentials() {
-        return clientId != null && !clientId.isBlank()
-                && clientSecret != null && !clientSecret.isBlank();
+        return hasClientId();
+    }
+
+    public boolean hasClientId() {
+        return clientId != null && !clientId.isBlank();
     }
 
     public boolean hasDriveFolder() {
@@ -98,10 +106,11 @@ public class CloudmapConfig {
         if (folderListMode == null) {
             folderListMode = FolderListMode.ALL;
         }
+        driveRequestsPerMinute = Math.max(10, Math.min(1000, driveRequestsPerMinute));
         uploadIntervalSeconds = Math.max(10, uploadIntervalSeconds);
         downloadIntervalSeconds = Math.max(30, downloadIntervalSeconds);
         if (oauthRedirectPort < 1024 || oauthRedirectPort > 65535) {
-            oauthRedirectPort = 53682;
+            oauthRedirectPort = DEFAULT_OAUTH_REDIRECT_PORT;
         }
     }
 

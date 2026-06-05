@@ -21,10 +21,11 @@ public final class CloudmapConfigScreen {
                     if (config.folderListMode == null) {
                         config.folderListMode = CloudmapConfig.FolderListMode.ALL;
                     }
+                    config.driveRequestsPerMinute = Math.max(10, Math.min(1000, config.driveRequestsPerMinute));
                     config.uploadIntervalSeconds = Math.max(10, config.uploadIntervalSeconds);
                     config.downloadIntervalSeconds = Math.max(30, config.downloadIntervalSeconds);
                     if (config.oauthRedirectPort < 1024 || config.oauthRedirectPort > 65535) {
-                        config.oauthRedirectPort = 53682;
+                        config.oauthRedirectPort = CloudmapConfig.DEFAULT_OAUTH_REDIRECT_PORT;
                     }
                     CloudmapMod.saveConfig();
                 });
@@ -51,7 +52,7 @@ public final class CloudmapConfigScreen {
                 .setSaveConsumer(value -> config.clientSecret = value.trim())
                 .build());
         google.addEntry(entryBuilder.startIntField(Text.translatable("option.cloudmap.oauth_redirect_port"), config.oauthRedirectPort)
-                .setDefaultValue(53682)
+                .setDefaultValue(CloudmapConfig.DEFAULT_OAUTH_REDIRECT_PORT)
                 .setMin(1024)
                 .setMax(65535)
                 .setTooltip(Text.translatable("tooltip.cloudmap.oauth_redirect_port"))
@@ -103,6 +104,13 @@ public final class CloudmapConfigScreen {
                 .setDefaultValue(true)
                 .setTooltip(Text.translatable("tooltip.cloudmap.include_shared_drive_folders"))
                 .setSaveConsumer(value -> config.includeSharedDriveFolders = value)
+                .build());
+        sync.addEntry(entryBuilder.startIntField(Text.translatable("option.cloudmap.drive_requests_per_minute"), config.driveRequestsPerMinute)
+                .setDefaultValue(120)
+                .setMin(10)
+                .setMax(1000)
+                .setTooltip(Text.translatable("tooltip.cloudmap.drive_requests_per_minute"))
+                .setSaveConsumer(value -> config.driveRequestsPerMinute = value)
                 .build());
         sync.addEntry(entryBuilder.startIntField(Text.translatable("option.cloudmap.upload_interval_seconds"), config.uploadIntervalSeconds)
                 .setDefaultValue(60)

@@ -12,8 +12,18 @@ permissions:
 
 jobs:
   build:
-    name: Gradle build
-    runs-on: ubuntu-latest
+    name: Gradle build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            gradle-command: ./gradlew
+          - os: macos-latest
+            gradle-command: ./gradlew
+          - os: windows-latest
+            gradle-command: ./gradlew.bat
 
     steps:
       - name: Checkout
@@ -29,11 +39,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build
-        run: ./gradlew build --no-daemon
+        env:
+          CLOUDMAP_GOOGLE_CLIENT_ID: ${{ secrets.CLOUDMAP_GOOGLE_CLIENT_ID }}
+          CLOUDMAP_GOOGLE_CLIENT_SECRET: ${{ secrets.CLOUDMAP_GOOGLE_CLIENT_SECRET }}
+          CLOUDMAP_GOOGLE_REDIRECT_PORT: ${{ secrets.CLOUDMAP_GOOGLE_REDIRECT_PORT }}
+        run: ${{ matrix.gradle-command }} build --no-daemon
 
       - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: cloudmap-jars
+          name: cloudmap-jars-${{ matrix.os }}
           path: build/libs/*.jar
           if-no-files-found: error

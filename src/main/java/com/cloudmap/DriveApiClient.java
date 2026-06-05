@@ -13,10 +13,10 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandler;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,18 +24,27 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class DriveApiClient {
     private static final String DRIVE_API = "https://www.googleapis.com/drive/v3";
     private static final String DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3";
+    private static final int MAX_RETRIES = 5;
+    private static final long MAX_BACKOFF_MILLIS = 32_000L;
 
     private final DriveAuth auth;
     private final HttpClient httpClient;
     private final Gson gson = new Gson();
+    private final DriveRateLimiter rateLimiter;
 
     public DriveApiClient(DriveAuth auth) {
+        this(auth, new CloudmapConfig());
+    }
+
+    public DriveApiClient(DriveAuth auth, CloudmapConfig config) {
         this.auth = auth;
         this.httpClient = HttpClient.newBuilder().build();
+        this.rateLimiter = new DriveRateLimiter(() -> config.driveRequestsPerMinute);
     }
 
     public List<DriveFile> listFilesInFolder(String folderId) throws IOException, InterruptedException {
@@ -68,7 +77,7 @@ public class DriveApiClient {
             HttpRequest request = authedRequest(URI.create(url.toString()))
                     .GET()
                     .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendString(request);
             ensureSuccess(response);
 
             JsonObject root = gson.fromJson(response.body(), JsonObject.class);
@@ -173,7 +182,7 @@ public class DriveApiClient {
             HttpRequest request = authedRequest(URI.create(url.toString()))
                     .GET()
                     .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendString(request);
             ensureSuccess(response);
 
             JsonObject root = gson.fromJson(response.body(), JsonObject.class);
@@ -218,7 +227,7 @@ public class DriveApiClient {
             HttpRequest request = authedRequest(URI.create(url.toString()))
                     .GET()
                     .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendString(request);
             ensureSuccess(response);
 
             JsonObject root = gson.fromJson(response.body(), JsonObject.class);
@@ -259,7 +268,7 @@ public class DriveApiClient {
                 .method(isUpdate ? "PATCH" : "POST", HttpRequest.BodyPublishers.ofByteArray(body))
                 .build();
 
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendString(request);
         ensureSuccess(response);
         JsonObject json = gson.fromJson(response.body(), JsonObject.class);
         String id = json.get("id").getAsString();
@@ -276,15 +285,11 @@ public class DriveApiClient {
                 .GET()
                 .build();
 
-        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("Drive download failed: " + response.statusCode());
-        }
+        HttpResponse<byte[]> response = sendBytes(request);
+        ensureSuccess(response);
 
         Files.createDirectories(destination.getParent());
-        try (InputStream body = response.body()) {
-            Files.copy(body, destination, StandardCopyOption.REPLACE_EXISTING);
-        }
+        Files.write(destination, response.body());
     }
 
     private HttpRequest.Builder authedRequest(URI uri) throws IOException, InterruptedException {
@@ -294,10 +299,77 @@ public class DriveApiClient {
                 .header("Accept", "application/json");
     }
 
-    private void ensureSuccess(HttpResponse<String> response) throws IOException {
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("Drive API error: " + response.statusCode() + " " + response.body());
+    private HttpResponse<String> sendString(HttpRequest request) throws IOException, InterruptedException {
+        return sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<byte[]> sendBytes(HttpRequest request) throws IOException, InterruptedException {
+        return sendWithRetry(request, HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private <T> HttpResponse<T> sendWithRetry(HttpRequest request, BodyHandler<T> bodyHandler)
+            throws IOException, InterruptedException {
+        for (int attempt = 0; ; attempt++) {
+            rateLimiter.acquire();
+            HttpResponse<T> response = httpClient.send(request, bodyHandler);
+            if (!shouldRetry(response) || attempt >= MAX_RETRIES) {
+                return response;
+            }
+            Thread.sleep(backoffMillis(response, attempt));
         }
+    }
+
+    private boolean shouldRetry(HttpResponse<?> response) {
+        int statusCode = response.statusCode();
+        if (statusCode == 429 || statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504) {
+            return true;
+        }
+        if (statusCode == 403) {
+            String body = bodyText(response).toLowerCase();
+            return body.contains("ratelimitexceeded")
+                    || body.contains("userratelimitexceeded")
+                    || body.contains("quotaexceeded");
+        }
+        return false;
+    }
+
+    private long backoffMillis(HttpResponse<?> response, int attempt) {
+        long retryAfterMillis = response.headers()
+                .firstValue("Retry-After")
+                .flatMap(value -> {
+                    try {
+                        return java.util.Optional.of(Long.parseLong(value.trim()) * 1000L);
+                    } catch (NumberFormatException e) {
+                        return java.util.Optional.empty();
+                    }
+                })
+                .orElse(0L);
+        if (retryAfterMillis > 0L) {
+            return Math.min(MAX_BACKOFF_MILLIS, Math.max(1_000L, retryAfterMillis));
+        }
+
+        long exponential = Math.min(MAX_BACKOFF_MILLIS, 1_000L << Math.min(attempt, 5));
+        return exponential + ThreadLocalRandom.current().nextLong(1_000L);
+    }
+
+    private void ensureSuccess(HttpResponse<?> response) throws IOException {
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IOException("Drive API error: " + response.statusCode() + " " + bodyText(response));
+        }
+    }
+
+    private String bodyText(HttpResponse<?> response) {
+        Object body = response.body();
+        if (body instanceof String text) {
+            return text;
+        }
+        if (body instanceof byte[] bytes) {
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
+        if (body instanceof InputStream) {
+            return "";
+        }
+        return body == null ? "" : body.toString();
     }
 
     private byte[] buildMultipartBody(String boundary, JsonObject metadata, Path file) throws IOException {
